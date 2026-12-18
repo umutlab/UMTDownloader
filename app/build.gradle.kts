@@ -27,6 +27,7 @@ val currentVersionCode = currentVersion.code.toInt()
 
 android {
     compileSdk = 35
+    compileOptions { isCoreLibraryDesugaringEnabled = true }
 
     if (keystorePropertiesFile.exists()) {
         val keystoreProperties = Properties()
@@ -47,8 +48,7 @@ android {
         applicationId = "io.github.umutlab.umtdownloader"
         minSdk = 24
         targetSdk = 35
-        versionCode = 200_000_150
-        check(versionCode == currentVersionCode)
+        versionCode = currentVersionCode
 
         versionName = baseVersionName
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
@@ -159,6 +159,13 @@ ktfmt { kotlinLangStyle() }
 kotlin { jvmToolchain(21) }
 
 dependencies {
+    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs_nio:2.1.5")
+    constraints {
+        implementation("com.fasterxml.jackson.core:jackson-core:2.23.1")
+        implementation("com.fasterxml.jackson.core:jackson-databind:2.23.1")
+        implementation("commons-io:commons-io:2.22.0")
+        implementation("org.apache.commons:commons-compress:1.28.0")
+    }
     implementation(project(":color"))
 
     implementation(libs.bundles.core)

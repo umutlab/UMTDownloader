@@ -2,7 +2,10 @@
 <paths>
     <external-path
         name="external_files"
-        path="." />
+        path="Download/UMTDownloader/" />
+    <external-path name="private_downloads" path="Download/.UMTDownloader/" />
+    <external-path name="music" path="Music/" />
+    <external-path name="movies" path="Movies/" />
     <cache-path
         name="updates"
         path="updates/" />

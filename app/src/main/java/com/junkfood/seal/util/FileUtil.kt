@@ -14,7 +14,7 @@ import androidx.documentfile.provider.DocumentFile
 import com.junkfood.seal.App.Companion.context
 import com.junkfood.seal.R
 import java.io.File
-import okhttp3.internal.closeQuietly
+
 
 const val AUDIO_REGEX = "(mp3|aac|opus|m4a)$"
 const val THUMBNAIL_REGEX = "\\.(jpg|png)$"
@@ -48,11 +48,20 @@ object FileUtil {
                         if (this?.exists() == true) {
                             this.uri
                         } else if (File(this@runCatching).exists()) {
-                            FileProvider.getUriForFile(
-                                context,
-                                context.getFileProvider(),
-                                File(this@runCatching),
-                            )
+                            val file = File(this@runCatching)
+                            try {
+                                FileProvider.getUriForFile(context, context.getFileProvider(), file)
+                            } catch (_: IllegalArgumentException) {
+                                // Custom media directories stay outside the provider roots.
+                                val collection = android.provider.MediaStore.Files.getContentUri("external")
+                                context.contentResolver.query(
+                                    collection, arrayOf("_id"), "_data = ?", arrayOf(file.canonicalPath), null
+                                )?.use { cursor ->
+                                    if (cursor.moveToFirst()) android.content.ContentUris.withAppendedId(
+                                        collection, cursor.getLong(0)
+                                    ) else null
+                                }
+                            }
                         } else null
                     }
                 }
@@ -127,43 +136,29 @@ object FileUtil {
 
     @CheckResult
     fun moveFilesToSdcard(tempPath: File, sdcardUri: String): Result<List<String>> {
-        val uriList = mutableListOf<String>()
-        val destDir =
-            Uri.parse(sdcardUri).run {
-                DocumentsContract.buildDocumentUriUsingTree(
-                    this,
-                    DocumentsContract.getTreeDocumentId(this),
-                )
-            }
-        val res =
-            tempPath.runCatching {
-                walkTopDown().forEach {
-                    if (it.isDirectory) return@forEach
-                    val mimeType =
-                        MimeTypeMap.getSingleton().getMimeTypeFromExtension(it.extension) ?: "*/*"
-
-                    val destUri =
-                        DocumentsContract.createDocument(
-                            context.contentResolver,
-                            destDir,
-                            mimeType,
-                            it.name,
-                        ) ?: return@forEach
-
-                    val inputStream = it.inputStream()
-                    val outputStream =
-                        context.contentResolver.openOutputStream(destUri) ?: return@forEach
-                    inputStream.copyTo(outputStream)
-                    inputStream.closeQuietly()
-                    outputStream.closeQuietly()
-                    uriList.add(destUri.toString())
+        return runCatching {
+            val tree = Uri.parse(sdcardUri)
+            val dir = DocumentsContract.buildDocumentUriUsingTree(
+                tree, DocumentsContract.getTreeDocumentId(tree)
+            )
+            transferFiles(tempPath) { file ->
+                val resolver = context.contentResolver
+                val type = MimeTypeMap.getSingleton().getMimeTypeFromExtension(file.extension) ?: "*/*"
+                val uri = checkNotNull(DocumentsContract.createDocument(resolver, dir, type, file.name))
+                try {
+                    file.inputStream().use { input ->
+                        checkNotNull(resolver.openOutputStream(uri)).use { output ->
+                            check(input.copyTo(output) == file.length())
+                        }
+                    }
+                    uri.toString()
+                } catch (failure: Exception) {
+                    runCatching { DocumentsContract.deleteDocument(resolver, uri) }
+                    throw failure
                 }
-                uriList
             }
-        tempPath.deleteRecursively()
-        return res
+        }
     }
-
     fun clearTempFiles(downloadDir: File): Int {
         var count = 0
         downloadDir.walkTopDown().forEach {
@@ -174,20 +169,17 @@ object FileUtil {
         return count
     }
 
-    fun Context.getConfigDirectory(): File = cacheDir
+    fun Context.getConfigDirectory(): File = File(cacheDir, "commands").apply { mkdirs() }
 
-    fun Context.getConfigFile(suffix: String = "") = File(getConfigDirectory(), "config$suffix.txt")
+    fun Context.getConfigFile() = File.createTempFile("config-", ".txt", getConfigDirectory())
 
-    fun Context.getCookiesFile() = File(getConfigDirectory(), "cookies.txt")
+    fun Context.getCookiesFile() = File(cacheDir, "cookies.txt")
 
     fun getExternalTempDir() =
         File(getExternalDownloadDirectory(), "tmp").apply {
             mkdirs()
             createEmptyFile(".nomedia")
         }
-
-    fun Context.getSdcardTempDir(child: String?): File =
-        getExternalTempDir().run { child?.let { resolve(it) } ?: this }
 
     fun Context.getArchiveFile(): File = filesDir.createEmptyFile("archive.txt").getOrThrow()
 

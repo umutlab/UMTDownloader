@@ -304,7 +304,13 @@ object PreferenceUtil {
     fun updateDownloadType(type: DownloadType) = DOWNLOAD_TYPE.updateInt(type.ordinal)
 
     fun isNetworkAvailableForDownload() =
-        CELLULAR_DOWNLOAD.getBoolean() || !App.connectivityManager.isActiveNetworkMetered
+        App.connectivityManager.run {
+            val network = activeNetwork ?: return@run false
+            val caps = getNetworkCapabilities(network) ?: return@run false
+            caps.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_INTERNET) &&
+                caps.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_VALIDATED) &&
+                (CELLULAR_DOWNLOAD.getBoolean() || !isActiveNetworkMetered)
+        }
 
     fun isAutoUpdateEnabled(): Boolean {
         return when {

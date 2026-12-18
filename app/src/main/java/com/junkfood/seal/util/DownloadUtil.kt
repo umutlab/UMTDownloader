@@ -26,7 +26,7 @@ import com.junkfood.seal.util.FileUtil.getConfigFile
 import com.junkfood.seal.util.FileUtil.getCookiesFile
 import com.junkfood.seal.util.FileUtil.getExternalTempDir
 import com.junkfood.seal.util.FileUtil.getFileName
-import com.junkfood.seal.util.FileUtil.getSdcardTempDir
+import java.io.File
 import com.junkfood.seal.util.FileUtil.moveFilesToSdcard
 import com.junkfood.seal.util.PreferenceUtil.COOKIE_HEADER
 import com.junkfood.seal.util.PreferenceUtil.getBoolean
@@ -555,7 +555,6 @@ object DownloadUtil {
         )
 
     private fun YoutubeDLRequest.addOptionsForAudioDownloads(
-        id: String,
         preferences: DownloadPreferences,
         playlistUrl: String,
     ): YoutubeDLRequest =
@@ -607,7 +606,7 @@ object DownloadUtil {
                     addOption("--convert-thumbnails", "jpg")
 
                     if (cropArtwork) {
-                        val configFile = context.getConfigFile(id)
+                        val configFile = context.getConfigFile()
                         FileUtil.writeContentToFile(CROP_ARTWORK_COMMAND, configFile)
                         addOption("--config", configFile.absolutePath)
                     }
@@ -676,6 +675,12 @@ object DownloadUtil {
                         )
                 }
             val request = YoutubeDLRequest(url)
+            val stage = if (sdcard) {
+                val parent = context.getExternalFilesDir("transfers") ?: context.filesDir
+                File(parent, java.util.UUID.randomUUID().toString()).also {
+                    if (!it.mkdir()) return Result.failure(java.io.IOException("Cannot create transfer directory"))
+                }
+            } else null
             val pathBuilder = StringBuilder()
             val outputBuilder = StringBuilder()
 
@@ -737,7 +742,6 @@ object DownloadUtil {
                         if (privateDirectory) pathBuilder.append(App.privateDownloadDir)
                         else pathBuilder.append(audioDownloadDir)
                         addOptionsForAudioDownloads(
-                            id = videoInfo.id,
                             preferences = downloadPreferences,
                             playlistUrl = playlistUrl,
                         )
@@ -759,7 +763,7 @@ object DownloadUtil {
                     }
 
                     if (sdcard) {
-                        addOption("-P", context.getSdcardTempDir(videoInfo.id).absolutePath)
+                        addOption("-P", checkNotNull(stage).absolutePath)
                     } else {
                         addOption("-P", pathBuilder.toString())
                     }
@@ -808,7 +812,7 @@ object DownloadUtil {
                             preferences = this,
                             videoInfo = videoInfo,
                             downloadPath = pathBuilder.toString(),
-                            sdcardUri = sdcardUri,
+                            sdcardUri = sdcardUri, stage = stage,
                         )
                     } else Result.failure(th)
                 }
@@ -816,7 +820,7 @@ object DownloadUtil {
                 preferences = this,
                 videoInfo = videoInfo,
                 downloadPath = pathBuilder.toString(),
-                sdcardUri = sdcardUri,
+                sdcardUri = sdcardUri, stage = stage,
             )
         }
     }
@@ -826,6 +830,7 @@ object DownloadUtil {
         videoInfo: VideoInfo,
         downloadPath: String,
         sdcardUri: String,
+        stage: File?,
     ): Result<List<String>> =
         preferences.run {
             val fileName =
@@ -838,7 +843,7 @@ object DownloadUtil {
             if (sdcard) {
                 moveFilesToSdcard(
                         sdcardUri = sdcardUri,
-                        tempPath = context.getSdcardTempDir(videoInfo.id),
+                        tempPath = checkNotNull(stage),
                     )
                     .onSuccess {
                         if (privateMode) {
@@ -878,35 +883,38 @@ object DownloadUtil {
     ): Result<YoutubeDLResponse> {
         val urlList = urlString.split(Regex("[\n ]")).filter { it.isNotBlank() }
 
-        val request =
-            with(preferences) {
-                YoutubeDLRequest(urlList).apply {
-                    commandDirectory.takeIf { it.isNotEmpty() }?.let { addOption("-P", it) }
-                    addOption("--newline")
-                    if (aria2c) {
-                        enableAria2c()
-                    }
-                    if (useDownloadArchive) {
-                        useDownloadArchive()
-                    }
-                    if (restrictFilenames) {
-                        addOption("--restrict-filenames")
-                    }
-                    addOption(
-                        "--config-locations",
-                        FileUtil.writeContentToFile(template.template, context.getConfigFile())
-                            .absolutePath,
-                    )
-                    if (cookies) {
-                        enableCookies(userAgentString)
+        val commandFile = context.getConfigFile()
+        try {
+            val request =
+                with(preferences) {
+                    YoutubeDLRequest(urlList).apply {
+                        commandDirectory.takeIf { it.isNotEmpty() }?.let { addOption("-P", it) }
+                        addOption("--newline")
+                        if (aria2c) {
+                            enableAria2c()
+                        }
+                        if (useDownloadArchive) {
+                            useDownloadArchive()
+                        }
+                        if (restrictFilenames) {
+                            addOption("--restrict-filenames")
+                        }
+                        addOption(
+                            "--config-locations",
+                            FileUtil.writeContentToFile(template.template, commandFile)
+                                .absolutePath,
+                        )
+                        if (cookies) {
+                            enableCookies(userAgentString)
+                        }
                     }
                 }
-            }
 
-        return runCatching {
-            YoutubeDL.getInstance()
-                .execute(request = request, processId = taskId, callback = progressCallback)
-        }
+            return runCatching {
+                YoutubeDL.getInstance()
+                    .execute(request = request, processId = taskId, callback = progressCallback)
+            }
+        } finally { commandFile.delete() }
     }
 
     suspend fun executeCommandInBackground(
@@ -920,63 +928,66 @@ object DownloadUtil {
             val urlList = url.split(Regex("[\n ]")).filter { it.isNotBlank() }
 
             ToastUtil.makeToastSuspend(context.getString(R.string.start_execute))
-            val request =
-                YoutubeDLRequest(urlList).apply {
-                    commandDirectory.takeIf { it.isNotEmpty() }?.let { addOption("-P", it) }
-                    addOption("--newline")
-                    if (aria2c) {
-                        enableAria2c()
-                    }
-                    if (useDownloadArchive) {
-                        useDownloadArchive()
-                    }
-                    if (restrictFilenames) {
-                        addOption("--restrict-filenames")
-                    }
-                    addOption(
-                        "--config-locations",
-                        FileUtil.writeContentToFile(template.template, context.getConfigFile())
-                            .absolutePath,
-                    )
-                    if (cookies) {
-                        enableCookies(userAgentString)
-                    }
-                }
-
-            onProcessStarted()
-            withContext(Dispatchers.Main) { onTaskStarted(template, url) }
-            runCatching {
-                    val response =
-                        YoutubeDL.getInstance().execute(request = request, processId = taskId) {
-                            progress,
-                            _,
-                            text ->
-                            NotificationUtil.makeNotificationForCustomCommand(
-                                notificationId = notificationId,
-                                taskId = taskId,
-                                progress = progress.toInt(),
-                                templateName = template.name,
-                                taskUrl = url,
-                                text = text,
-                            )
-                            Downloader.updateTaskOutput(
-                                template = template,
-                                url = url,
-                                line = text,
-                                progress = progress,
-                            )
+            val commandFile = context.getConfigFile()
+            try {
+                val request =
+                    YoutubeDLRequest(urlList).apply {
+                        commandDirectory.takeIf { it.isNotEmpty() }?.let { addOption("-P", it) }
+                        addOption("--newline")
+                        if (aria2c) {
+                            enableAria2c()
                         }
-                    onTaskEnded(template, url, response.out + "\n" + response.err)
-                }
-                .onFailure {
-                    it.printStackTrace()
-                    if (it is YoutubeDL.CanceledException) return@onFailure
-                    it.message.run {
-                        if (isNullOrEmpty()) onTaskEnded(template, url)
-                        else onTaskError(this, template, url)
+                        if (useDownloadArchive) {
+                            useDownloadArchive()
+                        }
+                        if (restrictFilenames) {
+                            addOption("--restrict-filenames")
+                        }
+                        addOption(
+                            "--config-locations",
+                            FileUtil.writeContentToFile(template.template, commandFile)
+                                .absolutePath,
+                        )
+                        if (cookies) {
+                            enableCookies(userAgentString)
+                        }
                     }
-                }
-            onProcessEnded()
+
+                onProcessStarted()
+                withContext(Dispatchers.Main) { onTaskStarted(template, url) }
+                runCatching {
+                        val response =
+                            YoutubeDL.getInstance().execute(request = request, processId = taskId) {
+                                progress,
+                                _,
+                                text ->
+                                NotificationUtil.makeNotificationForCustomCommand(
+                                    notificationId = notificationId,
+                                    taskId = taskId,
+                                    progress = progress.toInt(),
+                                    templateName = template.name,
+                                    taskUrl = url,
+                                    text = text,
+                                )
+                                Downloader.updateTaskOutput(
+                                    template = template,
+                                    url = url,
+                                    line = text,
+                                    progress = progress,
+                                )
+                            }
+                        onTaskEnded(template, url, response.out + "\n" + response.err)
+                    }
+                    .onFailure {
+                        it.printStackTrace()
+                        if (it is YoutubeDL.CanceledException) return@onFailure
+                        it.message.run {
+                            if (isNullOrEmpty()) onTaskEnded(template, url)
+                            else onTaskError(this, template, url)
+                        }
+                    }
+                onProcessEnded()
+            } finally { commandFile.delete() }
         }
     }
 

@@ -27,7 +27,13 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.junkfood.seal.R
 import com.junkfood.seal.util.ToastUtil
 import com.junkfood.seal.util.UpdateUtil
-import kotlinx.coroutines.Dispatchers
+import android.content.Intent
+import android.net.Uri
+import android.provider.Settings
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.update
@@ -41,23 +47,32 @@ fun UpdateDialog(onDismissRequest: () -> Unit, release: UpdateUtil.Release) {
     val context = LocalContext.current
 
     val scope = rememberCoroutineScope()
+    var job by remember { mutableStateOf<Job?>(null) }
+    val settings = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
+        if (Build.VERSION.SDK_INT < 26 || context.packageManager.canRequestPackageInstalls()) {
+            UpdateUtil.installLatestApk()
+        } else currentDownloadStatus = UpdateUtil.DownloadStatus.NotYet
+    }
     UpdateDialogImpl(
-        onDismissRequest = onDismissRequest,
+        onDismissRequest = { job?.cancel(); onDismissRequest() },
         title = release.name.toString(),
         onConfirmUpdate = {
-            scope.launch(Dispatchers.IO) {
+            if (job?.isActive != true) job = scope.launch {
                 runCatching {
                         UpdateUtil.downloadApk(release = release).collect { downloadStatus ->
                             currentDownloadStatus = downloadStatus
                             if (downloadStatus is UpdateUtil.DownloadStatus.Finished) {
-                                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                                if (Build.VERSION.SDK_INT >= 26 && !context.packageManager.canRequestPackageInstalls()) {
+                                    settings.launch(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                                        Uri.parse("package:${context.packageName}")))
+                                } else {
                                     UpdateUtil.installLatestApk()
                                 }
                             }
                         }
                     }
                     .onFailure {
-                        it.printStackTrace()
+                        if (it is CancellationException) throw it
                         currentDownloadStatus = UpdateUtil.DownloadStatus.NotYet
                         ToastUtil.makeToastSuspend(context.getString(R.string.app_update_failed))
                         return@launch

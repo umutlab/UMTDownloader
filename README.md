@@ -6,7 +6,9 @@ UMTDownloader, [Seal](https://github.com/JunkFood02/Seal) tabanlı bağımsız b
 
 [APK sürümleri](https://github.com/umutlab/UMTDownloader/releases) · [Sorun bildir](https://github.com/umutlab/UMTDownloader/issues)
 
-Android 7.0 ve üzeri için paket kimliği `io.github.umutlab.umtdownloader`. İlk sürüm 2.0.0-alpha.5 tabanlıdır. Ön sürümlerde hatalar olabilir.
+Android 7.0 ve üzeri için paket kimliği `io.github.umutlab.umtdownloader`. İlk kararlı sürüm [v1.0.0](https://github.com/umutlab/UMTDownloader/releases/tag/v1.0.0).
+
+**Alfadan geçiş** — 2.0.0-alpha.5 kullanıyorsanız v1.0.0 APK dosyasını sürümler sayfasından indirip mevcut uygulamanın üzerine kurun. Uygulamayı kaldırmayın. Eski güncelleyici sürüm adlarını karşılaştırdığı için bu geçişi otomatik önermez. Android için sayısal sürüm kodu artırıldı.
 
 ## Derleme
 
