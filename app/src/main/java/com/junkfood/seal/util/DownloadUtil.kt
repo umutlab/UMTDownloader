@@ -4,7 +4,6 @@ import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteDatabase.OPEN_READONLY
 import android.media.MediaCodecList
 import android.os.Build
-import android.util.Log
 import android.webkit.CookieManager
 import androidx.annotation.CheckResult
 import com.junkfood.seal.App
@@ -56,8 +55,6 @@ object DownloadUtil {
     }
 
     private val jsonFormat = Json { ignoreUnknownKeys = true }
-
-    private const val TAG = "DownloadUtil"
 
     const val BASENAME = "%(title).200B"
 
@@ -402,10 +399,11 @@ object DownloadUtil {
                         val secure = getLong(getColumnIndexOrThrow(CookieScheme.SECURE)) == 1L
                         val hostKey = getString(getColumnIndexOrThrow(CookieScheme.HOST))
 
-                        val host = if (hostKey[0] != '.') ".$hostKey" else hostKey
+                        if (hostKey.isBlank()) continue
                         cookieList.add(
                             Cookie(
-                                domain = host,
+                                domain = hostKey,
+                                includeSubdomains = hostKey.startsWith('.'),
                                 name = name,
                                 value = value,
                                 path = path,
@@ -794,7 +792,6 @@ object DownloadUtil {
 
                     addOption("-o", outputBuilder.append(output).toString())
 
-                    for (s in request.buildCommand()) Log.d(TAG, s)
                 }
                 .runCatching {
                     YoutubeDL.getInstance()
@@ -838,7 +835,6 @@ object DownloadUtil {
                         ?: videoInfo.title
                 }
 
-            Log.d(TAG, "onFinishDownloading: $fileName")
             if (sdcard) {
                 moveFilesToSdcard(
                         sdcardUri = sdcardUri,

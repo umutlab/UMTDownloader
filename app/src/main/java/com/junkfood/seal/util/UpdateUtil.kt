@@ -31,8 +31,8 @@ import okhttp3.ResponseBody
 
 object UpdateUtil {
 
-    private const val OWNER = "JunkFood02"
-    private const val REPO = "Seal"
+    private const val OWNER = "umutlab"
+    private const val REPO = "UMTDownloader"
     private const val ARM64 = "arm64-v8a"
     private const val ARM32 = "armeabi-v7a"
     private const val X86 = "x86"
@@ -102,7 +102,7 @@ object UpdateUtil {
             packageManager.getPackageInfo(packageName, 0).versionName.toVersion()
         }
 
-    private fun Context.getLatestApk() = File(getExternalFilesDir("apk"), "latest.apk")
+    private fun Context.getLatestApk() = File(cacheDir, "updates/latest.apk")
 
     fun installLatestApk(context: Context = App.context) =
         context.run {
@@ -161,15 +161,14 @@ object UpdateUtil {
             val abiList = Build.SUPPORTED_ABIS
             val preferredArch = abiList.firstOrNull() ?: return@withContext emptyFlow()
 
-            val targetUrl =
-                release.assets
-                    ?.find {
-                        return@find it.name?.contains(preferredArch) ?: false
-                    }
-                    ?.browserDownloadUrl ?: return@withContext emptyFlow()
+            val targetUrl = release.apkUrl(preferredArch) ?: return@withContext emptyFlow()
             val request = Request.Builder().url(targetUrl).build()
             try {
                 val response = client.newCall(request).execute()
+                if (!response.isSuccessful) {
+                    response.close()
+                    throw java.io.IOException("APK download failed: ${response.code}")
+                }
                 val responseBody = response.body
                 return@withContext responseBody.downloadFileWithProgress(context.getLatestApk())
             } catch (e: Exception) {
@@ -186,6 +185,7 @@ object UpdateUtil {
 
                 try {
                     byteStream().use { inputStream ->
+                        saveFile.parentFile?.mkdirs()
                         saveFile.outputStream().use { outputStream ->
                             val totalBytes = contentLength()
                             val data = ByteArray(8_192)
@@ -198,19 +198,16 @@ object UpdateUtil {
                                     break
                                 }
 
-                                outputStream.channel
                                 outputStream.write(data, 0, bytes)
                                 progressBytes += bytes
-                                emit(
-                                    DownloadStatus.Progress(
-                                        percent = ((progressBytes * 100) / totalBytes).toInt()
-                                    )
-                                )
+                                if (totalBytes > 0) {
+                                    emit(DownloadStatus.Progress(((progressBytes * 100) / totalBytes).toInt()))
+                                }
                             }
 
                             when {
-                                progressBytes < totalBytes -> throw Exception("missing bytes")
-                                progressBytes > totalBytes -> throw Exception("too many bytes")
+                                progressBytes == 0L -> throw Exception("empty APK")
+                                totalBytes >= 0 && progressBytes != totalBytes -> throw Exception("incorrect APK size")
                                 else -> deleteFile = false
                             }
                         }
@@ -237,7 +234,16 @@ object UpdateUtil {
         @SerialName("published_at") val publishedAt: String? = null,
         val assets: List<AssetsItem>? = null,
         val body: String? = null,
-    )
+    ) {
+        fun apkUrl(abi: String): String? {
+            val candidates = assets.orEmpty().filter {
+                it.browserDownloadUrl?.startsWith("https://github.com/umutlab/UMTDownloader/releases/download/") == true
+            }
+            fun findApk(arch: String) =
+                candidates.firstOrNull { it.name?.endsWith("-$arch.apk") == true }?.browserDownloadUrl
+            return findApk(abi) ?: findApk("universal")
+        }
+    }
 
     @Serializable
     data class AssetsItem(

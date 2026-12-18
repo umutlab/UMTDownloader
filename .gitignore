@@ -17,3 +17,9 @@
 local.properties
 /keystore.properties
 .kotlin
+*.jks
+*.p12
+*.keystore
+*.apk
+*.idsig
+/.signing/

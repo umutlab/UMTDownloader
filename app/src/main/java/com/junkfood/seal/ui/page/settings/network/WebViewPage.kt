@@ -1,7 +1,7 @@
 package com.junkfood.seal.ui.page.settings.network
 
 import android.annotation.SuppressLint
-import android.util.Log
+
 import android.webkit.CookieManager
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
@@ -31,7 +31,7 @@ import com.junkfood.seal.util.PreferenceUtil.updateString
 import com.junkfood.seal.util.USER_AGENT_STRING
 import com.junkfood.seal.util.connectWithDelimiter
 
-private const val TAG = "WebViewPage"
+
 
 data class Cookie(
     val domain: String = "",
@@ -80,7 +80,7 @@ private fun makeCookie(url: String, cookieString: String): Cookie {
 fun WebViewPage(cookiesViewModel: CookiesViewModel, onDismissRequest: () -> Unit) {
 
     val state by cookiesViewModel.stateFlow.collectAsStateWithLifecycle()
-    Log.d(TAG, state.editingCookieProfile.url)
+
 
     val cookieManager = CookieManager.getInstance()
     val cookieSet = remember { mutableSetOf<Cookie>() }
@@ -119,7 +119,7 @@ fun WebViewPage(cookiesViewModel: CookiesViewModel, onDismissRequest: () -> Unit
                     view: WebView?,
                     request: WebResourceRequest?,
                 ): Boolean {
-                    return if (request?.url?.scheme?.contains("http") == true)
+                    return if (request?.url?.scheme in listOf("http", "https"))
                         super.shouldOverrideUrlLoading(view, request)
                     else true
                 }
@@ -135,7 +135,8 @@ fun WebViewPage(cookiesViewModel: CookiesViewModel, onDismissRequest: () -> Unit
             factory = { context ->
                 WebView(context).apply {
                     settings.run {
-                        javaScriptCanOpenWindowsAutomatically = true
+                        allowFileAccess = false
+                        allowContentAccess = false
                         javaScriptEnabled = true
                         domStorageEnabled = true
                         USER_AGENT_STRING.updateString(userAgentString)
