@@ -74,20 +74,22 @@ object UpdateUtil {
                 }
         }
 
-    private fun getLatestRelease(): Release =
-        client.newCall(requestForReleases).execute().body.use {
-            val releaseList = jsonFormat.decodeFromString<List<Release>>(it.string())
+    private fun getLatestRelease(): Release? =
+        client.newCall(requestForReleases).execute().use { response ->
+            check(response.isSuccessful) { "GitHub HTTP ${response.code}" }
+            val releaseList = jsonFormat.decodeFromString<List<Release>>(response.body.string())
             val stable = UPDATE_CHANNEL.getInt() == STABLE
             val latestRelease =
                 releaseList
-                    .filter { if (stable) it.name.toVersion() is Version.Stable else true }
-                    .maxByOrNull { it.name.toVersion() } ?: throw Exception("null response")
+                    .filter { it.draft != true && (!stable ||
+                        (it.preRelease != true && it.name.toVersion() is Version.Stable)) }
+                    .maxByOrNull { it.name.toVersion() }
             latestRelease
         }
 
     fun checkForUpdate(context: Context = App.context): Release? {
         val currentVersion = context.getCurrentVersion()
-        val latestRelease = getLatestRelease()
+        val latestRelease = getLatestRelease() ?: return null
         val latestVersion = latestRelease.name.toVersion()
         return if (currentVersion < latestVersion) latestRelease else null
     }
