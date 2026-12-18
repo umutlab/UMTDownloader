@@ -7,7 +7,6 @@ import android.media.MediaScannerConnection
 import android.net.Uri
 import android.os.Environment
 import android.provider.DocumentsContract
-import android.util.Log
 import android.webkit.MimeTypeMap
 import androidx.annotation.CheckResult
 import androidx.core.content.FileProvider
@@ -215,7 +214,6 @@ object FileUtil {
 
     fun getRealPath(treeUri: Uri): String {
         val path: String = treeUri.path.toString()
-        Log.d(TAG, path)
         if (!path.contains("primary:")) {
             ToastUtil.makeToast("This directory is not supported")
             return getExternalDownloadDirectory().absolutePath
@@ -224,5 +222,4 @@ object FileUtil {
         return Environment.getExternalStorageDirectory().absolutePath + "/$last"
     }
 
-    private const val TAG = "FileUtil"
 }

@@ -48,7 +48,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.rememberTopAppBarState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -127,19 +126,24 @@ fun CookieProfilePage(
 
     var cookieList by remember { mutableStateOf(listOf<Cookie>()) }
 
-    var shouldUpdateCookies by remember { mutableStateOf(false) }
+    var cookieRevision by remember { mutableStateOf(0) }
 
     var showEditDialog by remember { mutableStateOf(false) }
     var showDeleteDialog by remember { mutableStateOf(false) }
 
-    DisposableEffect(shouldUpdateCookies) {
-        scope.launch(Dispatchers.IO) {
-            DownloadUtil.getCookieListFromDatabase().getOrNull()?.let {
-                cookieList = it
-                FileUtil.writeContentToFile(it.toCookiesFileContent(), context.getCookiesFile())
+    LaunchedEffect(cookieRevision) {
+        cookieList = withContext(Dispatchers.IO) {
+            DownloadUtil.getCookieListFromDatabase().getOrNull().orEmpty()
+        }
+        if (cookieList.isNotEmpty()) {
+            withContext(Dispatchers.IO) {
+                synchronized(cookieManager) {
+                    if (cookieManager.hasCookies()) {
+                        FileUtil.writeContentToFile(cookieList.toCookiesFileContent(), context.getCookiesFile())
+                    }
+                }
             }
         }
-        onDispose { shouldUpdateCookies = false }
     }
 
     val exportLauncher =
@@ -294,7 +298,7 @@ fun CookieProfilePage(
             },
         ) {
             showEditDialog = false
-            shouldUpdateCookies = true
+            cookieRevision++
         }
     }
 
@@ -311,9 +315,15 @@ fun CookieProfilePage(
     if (showClearCookieDialog) {
         ClearCookiesDialog(onDismissRequest = { showClearCookieDialog = false }) {
             view.slightHapticFeedback()
-            scope
-                .launch(Dispatchers.IO) { CookieManager.getInstance().removeAllCookies(null) }
-                .invokeOnCompletion { shouldUpdateCookies = true }
+            isCookieEnabled = false
+            COOKIES.updateBoolean(false)
+            cookieManager.removeAllCookies {
+                cookieList = emptyList()
+                com.junkfood.seal.App.applicationScope.launch(Dispatchers.IO) {
+                    cookieManager.flush()
+                    synchronized(cookieManager) { context.getCookiesFile().delete() }
+                }
+            }
         }
     }
 }

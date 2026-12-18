@@ -2,7 +2,6 @@ package com.junkfood.seal.download
 
 import android.app.PendingIntent
 import android.content.Context
-import android.util.Log
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.snapshots.SnapshotStateMap
@@ -37,8 +36,6 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
 import org.koin.core.component.KoinComponent
-
-private const val TAG = "DownloaderV2"
 
 private const val MAX_CONCURRENCY = 3
 
@@ -115,7 +112,6 @@ class DownloaderV2Impl(private val appContext: Context) : DownloaderV2, KoinComp
                 .map { it.filter { it.value.downloadState !is Completed } }
                 .distinctUntilChanged()
                 .collect {
-                    it.forEach { Log.d(TAG, it.value.viewState.title) }
                     PreferenceUtil.encodeTaskListBackup(it)
                 }
         }

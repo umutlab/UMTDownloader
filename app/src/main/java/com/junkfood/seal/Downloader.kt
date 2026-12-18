@@ -1,7 +1,6 @@
 package com.junkfood.seal
 
 import android.app.PendingIntent
-import android.util.Log
 import androidx.annotation.CheckResult
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.mutableStateMapOf
@@ -37,8 +36,6 @@ import kotlinx.coroutines.launch
 
 /** Singleton Downloader for state holder & perform downloads, used by `Activity` & `Service` */
 object Downloader {
-
-    private const val TAG = "Downloader"
 
     sealed class State {
         data class DownloadingPlaylist(val currentItem: Int = 0, val itemCount: Int = 0) : State()
@@ -367,15 +364,12 @@ object Downloader {
             DownloadUtil.DownloadPreferences.createFromPreferences(),
     ): Result<List<String>> {
 
-        Log.d(TAG, preferences.subtitleLanguage)
         mutableTaskState.update { videoInfo.toTask(preferencesHash = preferences.hashCode()) }
 
         val isDownloadingPlaylist = downloaderState.value is State.DownloadingPlaylist
         if (!isDownloadingPlaylist) updateState(State.DownloadingVideo)
         val taskId = videoInfo.id + preferences.hashCode()
         val notificationId = taskId.toNotificationId()
-        Log.d(TAG, "downloadVideo: id=${videoInfo.id} " + videoInfo.title)
-        Log.d(TAG, "notificationId: $notificationId")
 
         NotificationUtil.notifyProgress(notificationId = notificationId, title = videoInfo.title)
         return DownloadUtil.downloadVideo(
@@ -385,7 +379,6 @@ object Downloader {
                 downloadPreferences = preferences,
                 taskId = videoInfo.id + preferences.hashCode(),
             ) { progress, _, line ->
-                Log.d(TAG, line)
                 mutableTaskState.update { it.copy(progress = progress, progressText = line) }
                 NotificationUtil.notifyProgress(
                     notificationId = notificationId,
@@ -460,8 +453,6 @@ object Downloader {
 
                     val playlistIndex = indexList[i]
                     val playlistEntry = playlistItemList.getOrNull(i)
-
-                    Log.d(TAG, playlistEntry?.title.toString())
 
                     val title = playlistEntry?.title
 

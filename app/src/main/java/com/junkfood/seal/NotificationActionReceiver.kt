@@ -4,7 +4,6 @@ import android.content.BroadcastReceiver
 import android.content.ClipData
 import android.content.Context
 import android.content.Intent
-import android.util.Log
 import com.junkfood.seal.App.Companion.context
 import com.junkfood.seal.download.DownloaderV2
 import com.junkfood.seal.util.NotificationUtil
@@ -17,7 +16,6 @@ class NotificationActionReceiver : BroadcastReceiver(), KoinComponent {
     val downloader = get<DownloaderV2>()
 
     companion object {
-        private const val TAG = "CancelReceiver"
         private const val PACKAGE_NAME_PREFIX = "io.github.umutlab.umtdownloader."
 
         const val ACTION_CANCEL_TASK = 0
@@ -34,7 +32,6 @@ class NotificationActionReceiver : BroadcastReceiver(), KoinComponent {
         if (intent == null) return
         val notificationId = intent.getIntExtra(NOTIFICATION_ID_KEY, 0)
         val action = intent.getIntExtra(ACTION_KEY, ACTION_CANCEL_TASK)
-        Log.d(TAG, "onReceive: $action")
         when (action) {
             ACTION_CANCEL_TASK -> {
                 val taskId = intent.getStringExtra(TASK_ID_KEY)
@@ -52,9 +49,7 @@ class NotificationActionReceiver : BroadcastReceiver(), KoinComponent {
         if (taskId.isNullOrEmpty()) return
         NotificationUtil.cancelNotification(notificationId)
         val res = downloader.cancel(taskId)
-        if (res) {
-            Log.d(TAG, "Task (id:$taskId) was killed.")
-        } else {
+        if (!res) {
             // todo: reserved for custom commands
             YoutubeDL.destroyProcessById(taskId)
             Downloader.onProcessCanceled(taskId)
