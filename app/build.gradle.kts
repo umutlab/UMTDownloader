@@ -160,6 +160,9 @@ kotlin { jvmToolchain(21) }
 
 dependencies {
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs_nio:2.1.5")
+    // Commons Compress ZIP readers reference these optional codecs.
+    implementation("org.tukaani:xz:1.13")
+    implementation("com.github.luben:zstd-jni:1.5.7-9@aar")
     constraints {
         implementation("com.fasterxml.jackson.core:jackson-core:2.23.1")
         implementation("com.fasterxml.jackson.core:jackson-databind:2.23.1")
