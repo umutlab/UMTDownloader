@@ -2,7 +2,7 @@
 
 <img src="fastlane/metadata/android/en-US/images/icon.png" width="128" alt="UMTDownloader">
 
-UMTDownloader, [Seal](https://github.com/JunkFood02/Seal) tabanlı bağımsız bir Android medya indirme uygulamasıdır. Yalnızca indirme izniniz olan içeriklerde kullanın.
+UMTDownloader, [Seal](https://github.com/JunkFood02/Seal) tabanlı bağımsız bir Android medya indirme uygulamasıdır. Yalnızca indirme izniniz olan içeriklerde kullanın. iPhone ve iPad sürümü [`ios/`](ios/README.md) klasöründedir.
 
 [APK sürümleri](https://github.com/umutlab/UMTDownloader/releases) · [Sorun bildir](https://github.com/umutlab/UMTDownloader/issues)
 
