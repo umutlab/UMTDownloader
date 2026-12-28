@@ -4,7 +4,7 @@
 
 UMTDownloader, [Seal](https://github.com/JunkFood02/Seal) tabanlı bağımsız bir Android medya indirme uygulamasıdır. Yalnızca indirme izniniz olan içeriklerde kullanın. iPhone ve iPad sürümü [`ios/`](ios/README.md) klasöründedir.
 
-[APK sürümleri](https://github.com/umutlab/UMTDownloader/releases) · [Sorun bildir](https://github.com/umutlab/UMTDownloader/issues)
+[APK sürümleri](https://github.com/umutlab/UMTDownloader/releases) · [iPhone sürümü (IPA)](https://github.com/umutlab/UMTDownloader/releases/tag/ios-v1.0.0) · [Sorun bildir](https://github.com/umutlab/UMTDownloader/issues)
 
 Android 7.0 ve üzeri için paket kimliği `io.github.umutlab.umtdownloader`. İlk kararlı sürüm [v1.0.0](https://github.com/umutlab/UMTDownloader/releases/tag/v1.0.0).
 

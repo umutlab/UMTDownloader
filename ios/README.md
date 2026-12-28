@@ -4,13 +4,15 @@ UMTDownloader'ın iPhone ve iPad sürümü (iOS 17 ve üzeri). Arayüz SwiftUI i
 
 ## Kurulum
 
-App Store'da yoktur; imzasız IPA'yı kendi Apple hesabınızla imzalayıp kurarsınız.
+App Store'da yoktur; imzasız IPA'yı kendi Apple hesabınızla imzalayıp kurarsınız. Windows'ta [Sideloadly](https://sideloadly.io) ile:
 
-1. [Actions](https://github.com/umutlab/UMTDownloader/actions/workflows/ios.yml) sayfasında son başarılı çalışmayı açın, `UMTDownloader-ios-unsigned` dosyasını indirip zip'ten çıkarın (GitHub'da oturum açmanız gerekir).
-2. IPA'yı [AltStore](https://altstore.io) veya [Sideloadly](https://sideloadly.io) ile kurun.
-3. iPhone'da **Ayarlar › Gizlilik ve Güvenlik › Geliştirici Modu**'nu açın.
+1. [ios-v1.0.0 sürümünden](https://github.com/umutlab/UMTDownloader/releases/tag/ios-v1.0.0) `.ipa` dosyasını indirin.
+2. Sideloadly'yi, ardından iTunes ve iCloud'un **web sürümlerini** (sideloadly.io sayfasındaki bağlantılar) kurun. Microsoft Store sürümleri çalışmaz.
+3. iPhone'u kabloyla bağlayıp **Bu Bilgisayara Güven** deyin. Sideloadly telefonu görmezse programı tamamen kapatıp yeniden açın.
+4. IPA'yı seçin, Apple hesabınızı yazın ve **Start**'a basın.
+5. iPhone'da **Ayarlar › Genel › VPN ve Aygıt Yönetimi**'nden hesabınıza güvenin, **Ayarlar › Gizlilik ve Güvenlik › Geliştirici Modu**'nu açın.
 
-Ücretsiz Apple hesabıyla imzalanan uygulamalar 7 günde bir yenilenmelidir.
+[AltStore](https://altstore.io) da kullanılabilir. Ücretsiz Apple hesabıyla imzalanan uygulamalar 7 günde bir yenilenmelidir. Güncellerken uygulamayı silmeden üzerine kurun; silerseniz indirilenler de silinir.
 
 ## Android sürümünden farklar
 
