@@ -29,7 +29,7 @@ jobs:
       - run: Scripts/fetch-deps.sh
       - name: Test the engine
         run: python3.14 Tests/test_engine.py
-      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         id: ffmpeg
         with:
           path: |
@@ -43,6 +43,13 @@ jobs:
         run: |
           brew install autoconf automake libtool pkg-config nasm gnu-sed
           Scripts/build-ffmpeg.sh
+      - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        if: steps.ffmpeg.outputs.cache-hit != 'true'
+        with:
+          path: |
+            ios/Vendor/ffmpegkit.xcframework
+            ios/Vendor/lib*.xcframework
+          key: ${{ steps.ffmpeg.outputs.cache-primary-key }}
       - run: xcodegen generate
       - name: Test the app
         run: |
@@ -57,6 +64,9 @@ jobs:
           TEST_RUNNER_MEDIA_URL=http://127.0.0.1:8123/stream.m3u8 xcodebuild test -quiet \
             -project UMTDownloader.xcodeproj -scheme UMTDownloader -destination "id=$device" \
             -derivedDataPath build -resultBundlePath "$RUNNER_TEMP/tests.xcresult" CODE_SIGN_IDENTITY=-
+      - name: Show test failures
+        if: failure()
+        run: xcrun xcresulttool get test-results summary --path "$RUNNER_TEMP/tests.xcresult" || true
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: failure()
         with:

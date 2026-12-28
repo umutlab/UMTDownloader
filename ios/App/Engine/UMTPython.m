@@ -297,18 +297,19 @@ static PyStatus InitializePython(NSString *resources) {
     status = PyConfig_SetBytesString(&config, &config.home,
                                      [resources stringByAppendingPathComponent:@"python"].fileSystemRepresentation);
     if (!PyStatus_Exception(status)) {
-        status = PyConfig_Read(&config);
-    }
-    if (!PyStatus_Exception(status)) {
-        wchar_t *path = Py_DecodeLocale(
-            [resources stringByAppendingPathComponent:@"Engine"].fileSystemRepresentation, NULL);
-        status = path ? PyWideStringList_Insert(&config.module_search_paths, 0, path) : PyStatus_NoMemory();
-        PyMem_RawFree(path);
-    }
-    if (!PyStatus_Exception(status)) {
         status = Py_InitializeFromConfig(&config);
     }
     PyConfig_Clear(&config);
+    if (!PyStatus_Exception(status)) {
+        // Added afterwards because initialization computes sys.path itself.
+        PyObject *path = PySys_GetObject("path");
+        PyObject *engine = PythonFromString([resources stringByAppendingPathComponent:@"Engine"]);
+        if (path == NULL || engine == NULL || PyList_Insert(path, 0, engine) != 0) {
+            PyErr_Clear();
+            status = PyStatus_Error("sys.path is not available");
+        }
+        Py_XDECREF(engine);
+    }
     return status;
 }
 
