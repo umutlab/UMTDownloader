@@ -73,13 +73,22 @@ targets:
           source "$PROJECT_DIR/Vendor/Python.xcframework/build/utils.sh"
           install_python Vendor/Python.xcframework
     scheme:
-      testTargets: [UMTDownloaderTests]
+      testTargets: [UMTDownloaderTests, UMTDownloaderUITests]
   UMTDownloaderTests:
     type: bundle.unit-test
     platform: iOS
     sources:
       - path: Tests
         includes: ["*.swift"]
+    dependencies:
+      - target: UMTDownloader
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: true
+  UMTDownloaderUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [UITests]
     dependencies:
       - target: UMTDownloader
     settings:

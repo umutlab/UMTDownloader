@@ -84,6 +84,20 @@ final class AppTests: XCTestCase {
         }
     }
 
+    /// ffmpeg opens the playlist and its segments itself, so this proves its certificate setup.
+    func testClipOverHTTPS() async throws {
+        guard ProcessInfo.processInfo.environment["MEDIA_URL"] != nil else { throw XCTSkip("Offline") }
+        let home = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: home) }
+        var preferences = Preferences()
+        preferences.clips = [Clip(start: 0, end: 3)]
+        let result: DownloadResult = try await Engine.shared.run(EngineRequest(
+            action: "download",
+            url: "https://devstreaming-cdn.apple.com/videos/streaming/examples/bipbop_4x3/gear1/prog_index.m3u8",
+            preferences: preferences, home: home.path, temp: home.appending(path: "temp").path))
+        XCTAssertEqual(result.files.count, 1)
+    }
+
     func testCancellation() async throws {
         _ = try await Engine.shared.version.value
         let job = Task {
